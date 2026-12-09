@@ -1,2 +1,2 @@
 #fastq_directory_name	R1_filename	R2_filename	sample_name	library_name
-fujimotoSample_2019/2006JNHX-0074	Ktg-f1_R1.fastq.gz	Ktg-f1_R2.fastq.gz	Ktg-f1	2006JNHX-0074
+fujimotoSample_2019/2006JNHX-0074	Ktg-f1_R1_sub10000.fastq.gz	Ktg-f1_R2_sub10000.fastq.gz	Ktg-f1	2006JNHX-0074
