@@ -30,14 +30,14 @@ awk '!/^#/' read/SampleList_fastq.txt | while read -a line; do
         -R $refDIR/${referenceIndex} \
         -I $workDIR/mapping/${sample_name}_recal.bam \
         -L $refDIR/reference_interval_list_48/{} \
-        -O $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/tmp_{}_raw_variants.g.vcf \
+        -O $workDIR/tmp/Olat_WK_WJEJ/tmp_{}_raw_variants.g.vcf \
         -ERC GVCF
  
  # Concatinate VCF files
- ls $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/tmp_*_raw_variants.g.vcf | sort > $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/gvcf_list.txt
+ ls $workDIR/tmp/Olat_WK_WJEJ/tmp_*_raw_variants.g.vcf | sort > $workDIR/tmp/Olat_WK_WJEJ/gvcf_list.txt
  $library/gatk CombineGVCFs \
     -R $refDIR/${referenceIndex} \
-    $(cat $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/gvcf_list.txt | sed 's/^/--variant /') \
+    $(cat $workDIR/tmp/Olat_WK_WJEJ/gvcf_list.txt | sed 's/^/--variant /') \
     -O $workDIR/gvcf/${sample_name}_recal.g.vcf.gz
 done
 
@@ -62,7 +62,7 @@ ls -1 $refDIR/reference_interval_list_48 | while read line; do
         -R $refDIR/${referenceIndex} \
         -L $refDIR/reference_interval_list_48/$line \
         --sample-name-map log/vcf/Olat_eggNum_GWAS_Oki_Nag_Shi_Iba/sampleList_Olat_eggNumGWAS_gvcf.txt \
-        --genomicsdb-workspace-path $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/gvcfs_db_$line &
+        --genomicsdb-workspace-path $workDIR/tmp/Olat_WK_WJEJ/gvcfs_db_$line &
 done
 
 
@@ -70,26 +70,26 @@ done
 # Running 48 intervals in parallel in the current calculation environment causes the crash midway, so I specified 12 parallel processes.
 ls -1 $refDIR/reference_interval_list_48 | xargs -n 1 -P 12 -I {}  $library/gatk GenotypeGVCFs \
         -R $refDIR/${referenceIndex} \
-        --variant gendb://tmp/Olat_Okinawa_Nagasaki_Shimane/gvcfs_db_{} \
-        --output ./tmp/Olat_Okinawa_Nagasaki_Shimane/multisample_{}.vcf.gz
+        --variant gendb://tmp/Olat_WK_WJEJ/gvcfs_db_{} \
+        --output ./tmp/Olat_WK_WJEJ/multisample_{}.vcf.gz
 
 # Position order sort in VCF
 ls -1 $refDIR/reference_interval_list_48 | xargs -n 1 -P 12 -I {}  $library/gatk SortVcf \
-         -I ./tmp/Olat_Okinawa_Nagasaki_Shimane/multisample_{}.vcf.gz \
-          -O ./tmp/Olat_Okinawa_Nagasaki_Shimane/multisample_{}.sorted.vcf.gz \
+         -I ./tmp/Olat_WK_WJEJ/multisample_{}.vcf.gz \
+          -O ./tmp/Olat_WK_WJEJ/multisample_{}.sorted.vcf.gz \
           --SEQUENCE_DICTIONARY $refDIR/${referenceIndex%.fna}.dict
-ls -1 ./tmp/Olat_Okinawa_Nagasaki_Shimane | grep "sorted.vcf.gz$" | sed -e "s/^/.\/tmp\/Olat_Okinawa_Nagasaki_Shimane\//g" > ./tmp/Olat_Okinawa_Nagasaki_Shimane/mergeVCFsamplelist.txt
+ls -1 ./tmp/Olat_WK_WJEJ | grep "sorted.vcf.gz$" | sed -e "s/^/.\/tmp\/Olat_WK_WJEJ\//g" > ./tmp/Olat_WK_WJEJ/mergeVCFsamplelist.txt
 
 # Concatenate the VCF files with different intervals
 # VCF file path recorded in a text file
 $library/gatk MergeVcfs \
-          -I ./tmp/Olat_Okinawa_Nagasaki_Shimane/mergeVCFsamplelist.txt \
-          -O ./tmp/Olat_Okinawa_Nagasaki_Shimane/Olat_eggNum_GWAS_146sample.vcf.gz
+          -I ./tmp/Olat_WK_WJEJ/mergeVCFsamplelist.txt \
+          -O ./tmp/Olat_WK_WJEJ/Olat_eggNum_GWAS_146sample.vcf.gz
 
 # When outputting with bgzip, the bgzip command can be omitted.
 # bgzip -f -@ 8 ./tmp/ishinagu4sample/Olat_Osak_ishinagu4sample.vcf
-tabix ./tmp/Olat_Okinawa_Nagasaki_Shimane/Olat_eggNum_GWAS_146sample.vcf.gz
+tabix ./tmp/Olat_WK_WJEJ/Olat_eggNum_GWAS_146sample.vcf.gz
 
 # VCF summary was calculated using "bcftools stats"
-bcftools stats -s - ./tmp/Olat_Okinawa_Nagasaki_Shimane/Olat_eggNum_GWAS_146sample.vcf.gz > ./log/vcf/Osak_additional/HSOK_Olat48_Osak100_invariant_vcf_summary_stats.txt &
+bcftools stats -s - ./tmp/Olat_WK_WJEJ/Olat_eggNum_GWAS_146sample.vcf.gz > ./log/vcf/Osak_additional/HSOK_Olat48_Osak100_invariant_vcf_summary_stats.txt &
 
