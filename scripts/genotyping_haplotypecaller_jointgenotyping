@@ -1,0 +1,95 @@
+# --------------------------------------------------
+# genotyping_haplotypecaller_jointgenotyping
+# 
+# BAM -> GVCF -> VCF, Genotyping from BQSR BAM format
+# Reference sequence used Oryzias latipes, HdrR strain
+# Date: 2026/12/02
+# Author: Shingo Fujimoto
+# --------------------------------------------------
+# set the working directory
+workDIR="medakaWGS_genotyping/genotyping_refHdrR"
+library="medakaWGS_genotyping/genotyping_refHdrR/bin" # directory of the software resouces
+refDIR="medakaWGS_genotyping/genotyping_refHdrR/genome/refHdrR/GCF_002234675.1"
+referenceIndex="GCF_002234675.1_ASM223467v1_HdrR_dmy_000829F.fna" # prefix of the reference genome
+fastq="medakaWGS_genotyping/genotyping_refHdrR/read"
+log="medakaWGS_genotyping/genotyping_refHdrR/log"
+
+# ---------------------------------------------------------------
+# Genotyping using GATK, haplotypecaller 
+# ---------------------------------------------------------------
+cd $workDIR
+
+# input samples recorded in the text file
+awk '!/^#/' read/SampleList_fastq.txt | while read -a line; do
+ # file names in fastq
+ sample_name=${line[3]} # sample name suffix
+
+ # Call variants
+ # samtools index $workDIR/mapping/${sample_name}_recal.bam # Require to calculate the pararell process
+ ls -1 $refDIR/reference_interval_list_48 | xargs -n 1 -P 48 -I {} $library/gatk HaplotypeCaller \
+        -R $refDIR/${referenceIndex} \
+        -I $workDIR/mapping/${sample_name}_recal.bam \
+        -L $refDIR/reference_interval_list_48/{} \
+        -O $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/tmp_{}_raw_variants.g.vcf \
+        -ERC GVCF
+ 
+ # Concatinate VCF files
+ ls $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/tmp_*_raw_variants.g.vcf | sort > $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/gvcf_list.txt
+ $library/gatk CombineGVCFs \
+    -R $refDIR/${referenceIndex} \
+    $(cat $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/gvcf_list.txt | sed 's/^/--variant /') \
+    -O $workDIR/gvcf/${sample_name}_recal.g.vcf.gz
+done
+
+# ---------------------------------------------------------------
+# Convert file format from GVCF -> genomicsDB -> VCF
+# ---------------------------------------------------------------
+# Make the analysis target sample list 
+mkdir log/vcf/Osak_additional
+
+# Choose the sample individuals for Genomics DB importing
+# individuals without analysis were added "#", manually
+# mappingSampleList_ishinagu_gvcf.txt
+
+# GVCF -> GenomicsDB is required following format, [sampleName][tab][gvcfPath]
+# sample list was manually modified
+# log/vcf/Olat_eggNum_GWAS_Oki_Nag_Shi_Iba/sampleList_Olat_eggNumGWAS_gvcf.txt
+
+# GVCF import genomicsDB
+# --sample-name-map was made as the text file with " [sampleName][tab][gvcf file path] "
+ls -1 $refDIR/reference_interval_list_48 | while read line; do
+ $library/gatk GenomicsDBImport \
+        -R $refDIR/${referenceIndex} \
+        -L $refDIR/reference_interval_list_48/$line \
+        --sample-name-map log/vcf/Olat_eggNum_GWAS_Oki_Nag_Shi_Iba/sampleList_Olat_eggNumGWAS_gvcf.txt \
+        --genomicsdb-workspace-path $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/gvcfs_db_$line &
+done
+
+
+# GenomicsDB convert VCF
+# Running 48 intervals in parallel in the current calculation environment causes the crash midway, so I specified 12 parallel processes.
+ls -1 $refDIR/reference_interval_list_48 | xargs -n 1 -P 12 -I {}  $library/gatk GenotypeGVCFs \
+        -R $refDIR/${referenceIndex} \
+        --variant gendb://tmp/Olat_Okinawa_Nagasaki_Shimane/gvcfs_db_{} \
+        --output ./tmp/Olat_Okinawa_Nagasaki_Shimane/multisample_{}.vcf.gz
+
+# Position order sort in VCF
+ls -1 $refDIR/reference_interval_list_48 | xargs -n 1 -P 12 -I {}  $library/gatk SortVcf \
+         -I ./tmp/Olat_Okinawa_Nagasaki_Shimane/multisample_{}.vcf.gz \
+          -O ./tmp/Olat_Okinawa_Nagasaki_Shimane/multisample_{}.sorted.vcf.gz \
+          --SEQUENCE_DICTIONARY $refDIR/${referenceIndex%.fna}.dict
+ls -1 ./tmp/Olat_Okinawa_Nagasaki_Shimane | grep "sorted.vcf.gz$" | sed -e "s/^/.\/tmp\/Olat_Okinawa_Nagasaki_Shimane\//g" > ./tmp/Olat_Okinawa_Nagasaki_Shimane/mergeVCFsamplelist.txt
+
+# Concatenate the VCF files with different intervals
+# VCF file path recorded in a text file
+$library/gatk MergeVcfs \
+          -I ./tmp/Olat_Okinawa_Nagasaki_Shimane/mergeVCFsamplelist.txt \
+          -O ./tmp/Olat_Okinawa_Nagasaki_Shimane/Olat_eggNum_GWAS_146sample.vcf.gz
+
+# When outputting with bgzip, the bgzip command can be omitted.
+# bgzip -f -@ 8 ./tmp/ishinagu4sample/Olat_Osak_ishinagu4sample.vcf
+tabix ./tmp/Olat_Okinawa_Nagasaki_Shimane/Olat_eggNum_GWAS_146sample.vcf.gz
+
+# VCF summary was calculated using "bcftools stats"
+bcftools stats -s - ./tmp/Olat_Okinawa_Nagasaki_Shimane/Olat_eggNum_GWAS_146sample.vcf.gz > ./log/vcf/Osak_additional/HSOK_Olat48_Osak100_invariant_vcf_summary_stats.txt &
+
