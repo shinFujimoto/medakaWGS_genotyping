@@ -27,9 +27,9 @@ cd $workDIR
 cd $workDIR
 
 # Temporally file directory
-mkdir $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane
+mkdir $workDIR/tmp/Olat_WK_WJEJ
 
-awk '!/^#/' read/mappingSampleList_JN00038177_Olat.txt | while read -a line; do
+awk '!/^#/' read/SampleList_fastq.txt | while read -a line; do
 
  # file names in fastq
  readDIR=${line[0]} # fastq, directory
@@ -65,10 +65,10 @@ awk '!/^#/' read/mappingSampleList_JN00038177_Olat.txt | while read -a line; do
  $library/bwa-mem2 mem -t 64 \
        -p \
        $refDIR/${referenceIndex} - | \
- samtools sort -@ 32 > $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/${sample_name}_sorted.bam
+ samtools sort -@ 32 > $workDIR/tmp/Olat_WK_WJEJ/${sample_name}_sorted.bam
 
  # Confirm the mapped read summary in raw reads
- samtools flagstat -@ 32 $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/${sample_name}_sorted.bam > $log/bamStat/${sample_name}_sorted_flagstat.txt &
+ samtools flagstat -@ 32 $workDIR/tmp/Olat_WK_WJEJ/${sample_name}_sorted.bam > $log/bamStat/${sample_name}_sorted_flagstat.txt &
 done
 
 # ---------------------------------------------------------------------
@@ -76,7 +76,7 @@ done
 #    raw variant calling for each BAM files,
 #    and apply the Base Quality Score Recalibration
 # ---------------------------------------------------------------------
-awk '!/^#/' read/mappingSampleList_JN00038177_Olat.txt | while read -a line; do
+awk '!/^#/' read/SampleList_fastq.txt | while read -a line; do
  # file names in fastq
  readDIR=${line[0]} # fastq, directory
  sequence_R1_filename=${line[1]} # read1 sequence file name
@@ -95,8 +95,8 @@ awk '!/^#/' read/mappingSampleList_JN00038177_Olat.txt | while read -a line; do
 
  # Add the read group information
  $library/gatk AddOrReplaceReadGroups \
-       -I $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/${sample_name}_sorted.bam \
-       -O $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/${sample_name}_sorted_RG.bam \
+       -I $workDIR/tmp/Olat_WK_WJEJ/${sample_name}_sorted.bam \
+       -O $workDIR/tmp/Olat_WK_WJEJ/${sample_name}_sorted_RG.bam \
        -RGID ${RG_ID} \
        -RGLB ${library_name} \
        -RGPL ILLUMINA \
@@ -104,47 +104,47 @@ awk '!/^#/' read/mappingSampleList_JN00038177_Olat.txt | while read -a line; do
        -RGSM ${sample_name}
 
  # Check the duplicate reads
- $library/gatk MarkDuplicates -I $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/${sample_name}_sorted_RG.bam \
-                      -O $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/${sample_name}_sorted_markdup.bam \
+ $library/gatk MarkDuplicates -I $workDIR/tmp/Olat_WK_WJEJ/${sample_name}_sorted_RG.bam \
+                      -O $workDIR/tmp/Olat_WK_WJEJ/${sample_name}_sorted_markdup.bam \
                       -M $log/gatk/${sample_name}_markdup_metrics.txt
 
  # Calculate the alignment metrics in the BAM files
  $library/gatk CollectAlignmentSummaryMetrics \
-        -I $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/${sample_name}_sorted_markdup.bam \
+        -I $workDIR/tmp/Olat_WK_WJEJ/${sample_name}_sorted_markdup.bam \
         -R $refDIR/${referenceIndex} \
         -O $log/gatk/${sample_name}_alignment_metrics.txt &
 
  # Call variants
- samtools index $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/${sample_name}_sorted_markdup.bam # Require to calculate the pararell process
+ samtools index $workDIR/tmp/Olat_WK_WJEJ/${sample_name}_sorted_markdup.bam # Require to calculate the pararell process
  ls -1 $refDIR/reference_interval_list_48 | xargs -n 1 -P 48 -I {} $library/gatk HaplotypeCaller \
         -R $refDIR/${referenceIndex} \
-        -I $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/${sample_name}_sorted_markdup.bam \
+        -I $workDIR/tmp/Olat_WK_WJEJ/${sample_name}_sorted_markdup.bam \
         -L $refDIR/reference_interval_list_48/{} \
-        -O $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/tmp_{}_raw_variants.vcf
+        -O $workDIR/tmp/Olat_WK_WJEJ/tmp_{}_raw_variants.vcf
  
  # Concatinate VCF files
- ls $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/tmp_*_raw_variants.vcf | sort > $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/vcf_list.txt
+ ls $workDIR/tmp/Olat_WK_WJEJ/tmp_*_raw_variants.vcf | sort > $workDIR/tmp/Olat_WK_WJEJ/vcf_list.txt
  $library/gatk GatherVcfs \
-    $(cat $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/vcf_list.txt | sed 's/^/-I /') \
-    -O $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/${sample_name}_raw_variants.vcf
+    $(cat $workDIR/tmp/Olat_WK_WJEJ/vcf_list.txt | sed 's/^/-I /') \
+    -O $workDIR/tmp/Olat_WK_WJEJ/${sample_name}_raw_variants.vcf
 
  # Extract SNPs & Indels
  $library/gatk SelectVariants \
         -R $refDIR/${referenceIndex} \
-        -V $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/${sample_name}_raw_variants.vcf \
+        -V $workDIR/tmp/Olat_WK_WJEJ/${sample_name}_raw_variants.vcf \
         -select-type SNP \
-        -O $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/raw_snps.vcf
+        -O $workDIR/tmp/Olat_WK_WJEJ/raw_snps.vcf
  $library/gatk SelectVariants \
         -R $refDIR/${referenceIndex} \
-        -V $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/${sample_name}_raw_variants.vcf \
+        -V $workDIR/tmp/Olat_WK_WJEJ/${sample_name}_raw_variants.vcf \
         -select-type INDEL \
-        -O $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/raw_indels.vcf
+        -O $workDIR/tmp/Olat_WK_WJEJ/raw_indels.vcf
 
  # Filter SNPs
  $library/gatk VariantFiltration \
         -R $refDIR/${referenceIndex} \
-        -V $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/raw_snps.vcf \
-        -O $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/filtered_snps.vcf \
+        -V $workDIR/tmp/Olat_WK_WJEJ/raw_snps.vcf \
+        -O $workDIR/tmp/Olat_WK_WJEJ/filtered_snps.vcf \
         -filter-name "QD_filter" -filter "QD < 2.0" \
         -filter-name "FS_filter" -filter "FS > 60.0" \
         -filter-name "MQ_filter" -filter "MQ < 40.0" \
@@ -154,8 +154,8 @@ awk '!/^#/' read/mappingSampleList_JN00038177_Olat.txt | while read -a line; do
  # Filter InDELs
  $library/gatk VariantFiltration \
         -R $refDIR/${referenceIndex} \
-        -V $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/raw_indels.vcf \
-        -O $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/filtered_indels.vcf \
+        -V $workDIR/tmp/Olat_WK_WJEJ/raw_indels.vcf \
+        -O $workDIR/tmp/Olat_WK_WJEJ/filtered_indels.vcf \
         -filter-name "QD_filter" -filter "QD < 2.0" \
         -filter-name "FS_filter" -filter "FS > 200.0" \
         -filter-name "SOR_filter" -filter "SOR > 10.0"
@@ -163,25 +163,25 @@ awk '!/^#/' read/mappingSampleList_JN00038177_Olat.txt | while read -a line; do
  # Exclude Filtered Variants
  $library/gatk SelectVariants \
           --exclude-filtered \
-          -V $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/filtered_snps.vcf \
-        -O $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/bqsr_snps.vcf
+          -V $workDIR/tmp/Olat_WK_WJEJ/filtered_snps.vcf \
+        -O $workDIR/tmp/Olat_WK_WJEJ/bqsr_snps.vcf
  $library/gatk SelectVariants \
          --exclude-filtered \
-         -V $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/filtered_indels.vcf \
-         -O $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/bqsr_indels.vcf
+         -V $workDIR/tmp/Olat_WK_WJEJ/filtered_indels.vcf \
+         -O $workDIR/tmp/Olat_WK_WJEJ/bqsr_indels.vcf
 
  # Base Quality Score Recalibration (BQSR) 
  $library/gatk BaseRecalibrator \
         -R $refDIR/${referenceIndex} \
-        -I $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/${sample_name}_sorted_markdup.bam \
-        --known-sites $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/bqsr_snps.vcf \
-        --known-sites $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/bqsr_indels.vcf \
+        -I $workDIR/tmp/Olat_WK_WJEJ/${sample_name}_sorted_markdup.bam \
+        --known-sites $workDIR/tmp/Olat_WK_WJEJ/bqsr_snps.vcf \
+        --known-sites $workDIR/tmp/Olat_WK_WJEJ/bqsr_indels.vcf \
         -O $workDIR/log/gatk/${sample_name}_recal_data.table
 
  # Apply BQSR
  $library/gatk ApplyBQSR \
         -R $refDIR/${referenceIndex} \
-        -I $workDIR/tmp/Olat_Okinawa_Nagasaki_Shimane/${sample_name}_sorted_markdup.bam \
+        -I $workDIR/tmp/Olat_WK_WJEJ/${sample_name}_sorted_markdup.bam \
         -bqsr $workDIR/log/gatk/${sample_name}_recal_data.table \
         -O $workDIR/mapping/${sample_name}_recal.bam &
 done
@@ -190,7 +190,7 @@ done
 # 3. Caluclate the average sequence depth in each cromosome
 # ---------------------------------------------------------------------
 # raw fastq read number
-awk '!/^#/' read/mappingSampleList_JN00038177_Olat.txt | while read -a line; do
+awk '!/^#/' read/SampleList_fastq.txt | while read -a line; do
  # file names in fastq
  readDIR=${line[0]}
  sequence_R1_filename=${line[1]} # R1 file name
@@ -201,6 +201,6 @@ awk '!/^#/' read/mappingSampleList_JN00038177_Olat.txt | while read -a line; do
 done
 
 # sequence coverage calculation
-awk '!/^#/' read/mappingSampleList_JN00038177_Olat.txt | awk '{print $4}' | xargs -n1 -P8 -I{} sh -c \
+awk '!/^#/' read/SampleList_fastq.txt | awk '{print $4}' | xargs -n1 -P8 -I{} sh -c \
  "samtools coverage ./mapping/{}_recal.bam -o ./log/bamStat/{}_bqsr_coverage.txt"
 
