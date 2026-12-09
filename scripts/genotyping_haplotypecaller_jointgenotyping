@@ -45,7 +45,7 @@ done
 # Convert file format from GVCF -> genomicsDB -> VCF
 # ---------------------------------------------------------------
 # Make the analysis target sample list 
-mkdir log/vcf/Osak_additional
+mkdir log/vcf/Olat_WK_WJEJ
 
 # Choose the sample individuals for Genomics DB importing
 # individuals without analysis were added "#", manually
@@ -53,7 +53,7 @@ mkdir log/vcf/Osak_additional
 
 # GVCF -> GenomicsDB is required following format, [sampleName][tab][gvcfPath]
 # sample list was manually modified
-# log/vcf/Olat_eggNum_GWAS_Oki_Nag_Shi_Iba/sampleList_Olat_eggNumGWAS_gvcf.txt
+# log/vcf/Olat_WK_WJEJ/sampleList_gvcf.txt
 
 # GVCF import genomicsDB
 # --sample-name-map was made as the text file with " [sampleName][tab][gvcf file path] "
@@ -61,7 +61,7 @@ ls -1 $refDIR/reference_interval_list_48 | while read line; do
  $library/gatk GenomicsDBImport \
         -R $refDIR/${referenceIndex} \
         -L $refDIR/reference_interval_list_48/$line \
-        --sample-name-map log/vcf/Olat_eggNum_GWAS_Oki_Nag_Shi_Iba/sampleList_Olat_eggNumGWAS_gvcf.txt \
+        --sample-name-map log/vcf/Olat_WK_WJEJ/sampleList_gvcf.txt \
         --genomicsdb-workspace-path $workDIR/tmp/Olat_WK_WJEJ/gvcfs_db_$line &
 done
 
@@ -84,12 +84,12 @@ ls -1 ./tmp/Olat_WK_WJEJ | grep "sorted.vcf.gz$" | sed -e "s/^/.\/tmp\/Olat_WK_W
 # VCF file path recorded in a text file
 $library/gatk MergeVcfs \
           -I ./tmp/Olat_WK_WJEJ/mergeVCFsamplelist.txt \
-          -O ./tmp/Olat_WK_WJEJ/Olat_eggNum_GWAS_146sample.vcf.gz
+          -O ./tmp/Olat_WK_WJEJ/Olat_WK_WJEJ_xxx_sample.vcf.gz
 
 # When outputting with bgzip, the bgzip command can be omitted.
-# bgzip -f -@ 8 ./tmp/ishinagu4sample/Olat_Osak_ishinagu4sample.vcf
-tabix ./tmp/Olat_WK_WJEJ/Olat_eggNum_GWAS_146sample.vcf.gz
+# bgzip -f -@ 8 ./tmp/Olat_WK_WJEJ/Olat_WK_WJEJ_xxx_sample.vcf
+tabix ./tmp/Olat_WK_WJEJ/Olat_WK_WJEJ_xxx_sample.vcf.gz
 
 # VCF summary was calculated using "bcftools stats"
-bcftools stats -s - ./tmp/Olat_WK_WJEJ/Olat_eggNum_GWAS_146sample.vcf.gz > ./log/vcf/Osak_additional/HSOK_Olat48_Osak100_invariant_vcf_summary_stats.txt &
+bcftools stats -s - ./tmp/Olat_WK_WJEJ/Olat_WK_WJEJ_xxx_sample.vcf.gz > ./log/vcf/Olat_WK_WJEJ/Olat_WK_WJEJ_xxx_sample_vcf_summary_stats.txt &
 
